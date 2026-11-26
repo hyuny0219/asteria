@@ -144,6 +144,8 @@ export class BattleRenderer {
       this.pushNumber({ x: ev.x ?? 300, y: 0.36, text: '빗나감', miss: true, born: now, dx: 0 });
     } else if (ev.type === 'miss') {
       this.pushNumber({ x: HERO_X, y: 0.38, text: '회피', miss: true, born: now, dx: 0 });
+    } else if (ev.type === 'wound') {   // v19.4 넘친 보스 피해 → 깊은 상처 (조금씩 들어옴)
+      this.pushNumber({ x: HERO_X, y: 0.3, text: '깊은 상처', syn: '#FF6B8A', born: now, dx: 0 });
     } else if (ev.type === 'mech') {   // v19 2막 보스 기믹 이름
       const e = battle.enemies.find((q) => q.uid === ev.enemy);
       this.pushNumber({ x: e ? e.x : 320, y: 0.24, text: ev.name, syn: '#C9A8FF', born: now, dx: 0 });
@@ -875,6 +877,10 @@ export class BattleRenderer {
     const bw = 56 * this.fit, top = gy - d.py - 10 - rideRaise;
     this.heroTop = Math.max(4, top);
     this.bar(x - bw / 2, Math.max(4, top), bw, 5, h.hp / h.maxHp, '#E06A86');
+    if (h.wound > 0) {   // v19.4 깊은 상처: 곧 들어올 피해를 체력 끝에 어둡게
+      const a = Math.max(0, h.hp - h.wound) / h.maxHp, b = Math.max(0, h.hp) / h.maxHp;
+      this.ctx.fillStyle = '#6E1830'; this.ctx.fillRect(x - bw / 2 + a * bw, Math.max(4, top), Math.max(0, b - a) * bw, 5);
+    }
     // ult gauge ring under bar
     this.bar(x - bw / 2, Math.max(11, top + 7), bw, 3, h.gauge / 100, '#D8B675');
   }

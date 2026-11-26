@@ -848,8 +848,9 @@ function threatLine(t) {
   if (!t) return null;
   const pc = (x) => `${Math.round(x * 100)}%`;
   const danger = t.heavy >= 1 || t.hit >= 1;
-  return h('div', { class: 'kv', dataset: { k: 'threat' } }, '받는 피해 (내 체력 대비)',
-    h('b', { class: danger ? 'warn' : t.heavy >= 0.6 ? '' : 'okc' }, `보통 ${pc(t.hit)} · 강타 ${pc(t.heavy)}${danger ? ' · 한 방에 쓰러짐' : ''}`));
+  return [h('div', { class: 'kv', dataset: { k: 'threat' } }, '받는 피해 (내 체력 대비)',
+    h('b', { class: danger ? 'warn' : t.heavy >= 0.6 ? '' : 'okc' }, `보통 ${pc(t.hit)} · 강타 ${pc(t.heavy)}`)),
+    danger ? h('p', { class: 'muted small', style: { margin: '2px 0 0' } }, `보스 피해는 1초에 체력의 ${Math.round(BALANCE.combat.bossPace.perSec * 100)}%까지만 들어오고, 넘친 피해는 '깊은 상처'로 이어서 들어와요. 한 방에 쓰러지진 않지만 오래 버티긴 어려워요.`) : null];
 }
 
 // v19.3: 무엇에 쓰러졌는지 — 체력이 꽉 차 있었는데 한 방에 지면 이유를 보여 줌
@@ -857,7 +858,10 @@ function killerNote(r) {
   const k = r.killer;
   if (!k || r.reason !== 'hp') return null;
   const pct = Math.round(k.pct * 100);
-  const what = k.heavy && k.name ? `강타 「${k.name}」` : '공격';
+  const what = k.name ? `강타 「${k.name}」` : k.wound ? '보스 공격' : '공격';
+  if (k.wound) return h('div', { class: 'card', dataset: { note: 'killer' } },
+    h('p', { class: 'warn', style: { margin: 0 } }, `${what}의 깊은 상처로 체력이 계속 줄어 쓰러졌어요.`),
+    h('p', { class: 'muted small', style: { margin: '4px 0 0' } }, '보스 한 방이 체력보다 세면 넘친 피해가 몇 초에 걸쳐 들어와요(체력 바의 어두운 부분). 회복·흡혈로 버티거나, 체력·방어력을 올리거나, 강타 예고 때 회피·보호막·막기 스킬을 쓰세요.'));
   const oneShot = k.hpBefore >= 0.9;
   return h('div', { class: 'card', dataset: { note: 'killer' } },
     h('p', { class: 'warn', style: { margin: 0 } }, `${oneShot ? '체력이 거의 가득 찬 상태에서 ' : ''}${what} 한 방에 체력의 ${pct}% 피해를 받았어요.`),

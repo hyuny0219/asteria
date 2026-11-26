@@ -99,6 +99,7 @@ export class Battle {
     this.damageDealt = 0;
     this.manualQueue = [];
     this.hitChargeWindow = { start: 0, count: 0 };
+    this.bossWin = [];   // v19.4 [t, 피해] 최근 1초
     const T = BALANCE;
     // 쐐기 던전 (mplus): trash count + boss; HUD timer is o.mplus.timeSec, hard stop hardSec
     this.mp = o.kind === 'mplus' ? { ...o.mplus, spawned: 0, bossUp: false, quakeAt: 15000, aff: new Set(o.mplus.affixes || []) } : null;
@@ -486,6 +487,28 @@ export class Battle {
     if (this.kind === 'farm' || this.kind === 'dungeon' || this.kind === 'tower' || this.kind === 'mplus') h.hp = Math.min(h.maxHp, h.hp + h.maxHp * rate * this.healMul() * (TICK / 1000));
     const rg = this.heroCfg.stats.regen || 0;   // rift blessing 재생
     if (rg && !h.dead) this.heal(h.maxHp * rg * (TICK / 1000));
+    // v19.4 깊은 상처: 쌓인 보스 피해가 초당 perSec 안에서 들어옴 (방어·보호막은 이미 적용됨)
+    if (h.wound > 0 && !h.dead) {
+      const d = Math.min(h.wound, this.bossBudget(), C.bossPace.perSec * h.maxHp * (TICK / 1000));
+      if (d > 0) {
+        h.wound -= d; this.bossWin.push([this.t, d]);
+        h.woundAcc = (h.woundAcc || 0) + d;
+        const n = Math.floor(h.woundAcc);
+        if (n >= 1 && (h.wound < 1 || this.t % 300 < TICK || h.hp - n <= 0)) {
+          h.woundAcc -= n;
+          if (h.hp - n <= 0 && this.caps.cap_secondWind && !this.secondWindUsed) {   // 재기는 상처로 쓰러질 때도
+            this.secondWindUsed = true; h.wound = 0; h.woundAcc = 0; h.hp = Math.max(h.hp, Math.floor(h.maxHp * 0.3));
+            this.events.push({ type: 'buff', skill: 'secondWind', t: this.t });
+            return;
+          }
+          if (h.hp - n <= 0) this.killer = { pct: n / h.maxHp, hpBefore: Math.max(0, h.hp) / h.maxHp, heavy: false, wound: true, name: h.woundSrc || null, by: null };
+          h.hp -= n;
+          this.events.push({ type: 'hit', by: 'enemy', target: 'hero', source: 'wound', dmg: n, heavy: false, wound: true, t: this.t });
+          if (h.hp <= 0) { this.heroDown(); return; }
+        }
+      }
+      if (h.wound < 1) { h.wound = 0; h.woundSrc = null; }
+    }
   }
 
   heroAtk() {
@@ -782,6 +805,14 @@ export class Battle {
     if (e.hp <= 0) { this.kill(e); return true; }
     return false;
   }
+  bossPaceOn() { const P = C.bossPace; return !!(P && !P.off && P.perSec > 0); }
+  // 지난 1초 동안 받은 보스 피해를 빼고 남은 한도
+  bossBudget() {
+    const win = this.bossWin, t0 = this.t - 1000;
+    while (win.length && win[0][0] <= t0) win.shift();
+    let used = 0; for (const x of win) used += x[1];
+    return Math.max(0, C.bossPace.perSec * this.hero.maxHp - used);
+  }
   heal(v) { const h = this.hero; if (h.dead) return; if (this.curse === 'c_famine') v *= 0.5; v *= this.healMul(); h.hp = Math.min(h.maxHp, h.hp + v); }
   healMul() { return this.mp && this.mp.aff.has('grievous') ? 0.6 : 1; }
   // 쐐기 변칙 피해 (파열·지진): % of max HP, ignores defense/shield, can finish the hero
@@ -910,6 +941,14 @@ export class Battle {
       h.shield.amount -= ab; dmg -= ab;
       if (h.shield.amount <= 0) h.shield = null;
     }
+    // v19.4 보스 피해 상한: 보스에게 받는 피해는 1초에 최대 체력의 perSec까지만 바로 들어오고,
+    // 넘친 피해는 '깊은 상처'로 쌓였다가 같은 속도로 들어옴 → 가득 찬 체력에서 한 방에 쓰러지지 않고 체력이 보이게 줄어듦
+    if (e.boss && dmg > 0 && this.bossPaceOn()) {
+      const take = Math.min(dmg, this.bossBudget());
+      if (dmg > take) { h.wound = (h.wound || 0) + (dmg - take); h.woundSrc = heavy && e.def.heavy ? e.def.heavy.name : h.woundSrc || null; this.events.push({ type: 'wound', amount: dmg - take, total: h.wound, t: this.t }); }
+      dmg = take;
+      if (take > 0) this.bossWin.push([this.t, take]);
+    }
     // 재기: once per battle a lethal hit leaves 30% HP
     if (h.hp - dmg <= 0 && this.caps.cap_secondWind && !this.secondWindUsed) { this.secondWindUsed = true; dmg = 0; h.hp = Math.max(h.hp, Math.floor(h.maxHp * 0.3)); this.events.push({ type: 'buff', skill: 'secondWind', t: this.t }); }
     if (h.hp - dmg <= 0) this.killer = { pct: dmg / h.maxHp, hpBefore: Math.max(0, h.hp) / h.maxHp, heavy: !!heavy, name: heavy && e.def.heavy ? e.def.heavy.name : null, by: e.def.name || null };   // v19.3 무엇에 쓰러졌는지
@@ -943,7 +982,7 @@ export class Battle {
 
   respawn() {
     const h = this.hero;
-    h.dead = false; h.hp = h.maxHp; h.action = null; h.buffs = {}; h.shield = null;
+    h.dead = false; h.hp = h.maxHp; h.action = null; h.buffs = {}; h.shield = null; h.wound = 0;
     this.enemies = [];
     this.respawnAt = null;
     this.nextSpawnAt = this.t + 400;

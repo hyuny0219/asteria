@@ -15,7 +15,7 @@ const tries = Number(arg('tries', 3));
 for (const f of readdirSync(dir).filter((x) => x.endsWith('.json')).sort()) {
   const st = migrate(JSON.parse(readFileSync(`${dir}/${f}`, 'utf8')));
   const g = new Game({ saver: new MemorySaver(), now: () => Date.now() }); g.state = st; g.rng = makeRng(1);
-  const out = [];
+  const out = []; const fullToDead = [];
   for (const d of diffs) for (const r of REGIONS) {
     for (let t = 0; t < tries; t++) {
       const b = new Battle({ kind: 'boss', rng: makeRng(200 + t), hero: g.heroCfg({ session: true, kind: 'boss' }), boss: { id: r.boss, diff: d === 'easy' ? null : { level: DF.bossLevel(d, r.boss), mul: DF.enemyMul(d, r.id, 'boss') } } });
@@ -28,9 +28,12 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith('.json')).sort()) {
       }
       if (b.over === 'defeat' && b.hero.dead) {
         const tEnd = b.t; const was = hist.filter(([tt]) => tt >= tEnd - 3000).reduce((m, [, p]) => Math.max(m, p), 0);
+        const lastFull = [...hist].reverse().find(([, p]) => p >= 0.9); fullToDead.push(lastFull ? (tEnd - lastFull[0]) / 1000 : 99);
         if (was >= 0.9) out.push(`${d} ${r.order + 1}지역 ${BOSSES[r.boss].name}: 3초 전 체력 ${Math.round(was * 100)}% → 쓰러짐 (가장 큰 한 방 ${Math.round(big * 100)}% ${bigSrc}, ${Math.round(tEnd / 1000)}초)`);
       }
     }
   }
-  console.log(`\n${f}`); console.log([...new Set(out)].join('\n') || '  (없음)');
+  fullToDead.sort((a, b) => a - b);
+  console.log(`\n${f}  패배 ${fullToDead.length}판 · 체력 90%→쓰러짐 걸린 시간 중앙값 ${fullToDead.length ? fullToDead[Math.floor(fullToDead.length / 2)].toFixed(1) : '-'}초 · 3초 안에 쓰러진 판 ${out.length}`);
+  if (process.argv.includes('--list')) console.log([...new Set(out)].join('\n') || '  (없음)');
 }

@@ -27,6 +27,8 @@ export const BALANCE = Object.freeze({
   combat: {
     tickMs: 50,
     bossTimeoutSec: 90,
+    // v19.4 보스 피해 속도 상한: 보스에게 받는 피해는 1초에 최대 체력의 perSec까지. 넘친 피해는 '깊은 상처'로 쌓였다가 같은 속도로 들어옴
+    bossPace: { perSec: 0.5 },
     baseAttackPerSec: 1,
     attackSpeedCap: 3,
     critChance: 0.05,

@@ -1,5 +1,5 @@
 {
- "startedAt": "2026-11-26T08:29:01.666Z",
+ "startedAt": "2026-11-26T08:48:53.509Z",
  "base": "http://localhost:8447/",
  "viewports": [
   [
@@ -1054,9 +1054,9 @@
     "4",
     "Ⅰ",
     "신성",
-    "영웅",
-    "일반",
-    "희귀"
+    "전설",
+    "희귀",
+    "영웅"
    ],
    "errors": []
   },
@@ -2352,7 +2352,7 @@
     "4",
     "Ⅰ",
     "신성",
-    "일반",
+    "희귀",
     "영웅",
     "폭발"
    ],
@@ -3643,9 +3643,9 @@
     "4",
     "Ⅰ",
     "신성",
+    "일반",
     "영웅",
-    "희귀",
-    "일반"
+    "폭발"
    ],
    "errors": []
   },
@@ -3971,8 +3971,8 @@
    "name": "reload keeps the same pending claim",
    "pass": true,
    "detail": {
-    "first": "claim_mwxalu6z_1b6sn2n",
-    "after": "claim_mwxalu6z_1b6sn2n"
+    "first": "claim_mwxbbcjj_qqntsw",
+    "after": "claim_mwxbbcjj_qqntsw"
    }
   },
   {
@@ -4051,10 +4051,10 @@
    "name": "hidden → visible does not replay ticks",
    "pass": true,
    "detail": {
-    "k0": 2,
+    "k0": 1,
     "k1": {
-     "kills": 2,
-     "acc": 16.59999999999991,
+     "kills": 1,
+     "acc": 16.700000000000045,
      "mode": "FARM"
     }
    }
@@ -4149,7 +4149,7 @@
   }
  ],
  "errors": [],
- "finishedAt": "2026-11-26T08:31:42.920Z",
+ "finishedAt": "2026-11-26T08:51:32.400Z",
  "summary": {
   "screenChecks": 141,
   "screenPass": 141,

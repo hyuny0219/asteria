@@ -10,11 +10,28 @@ test('약한 영웅: 미리보기에서 강타가 체력 이상이고, 쓰러지
   const b = new Battle({ kind: 'boss', rng: makeRng(3), hero: hero(50), boss: { id: 'B10', diff: null } });
   const t = b.bossThreat();
   assert.ok(t.heavy > t.hit && t.heavy >= 1, JSON.stringify(t));
-  let end = null;
-  for (let i = 0; i < 50000 && !b.over; i++) { b.step(); for (const e of b.drainEvents()) if (e.type === 'defeat') end = e; }
+  let end = null, lastFull = 0, wounds = 0;
+  for (let i = 0; i < 50000 && !b.over; i++) {
+    if (b.hero.hp >= b.hero.maxHp * 0.99) lastFull = b.t;
+    b.step();
+    for (const e of b.drainEvents()) { if (e.type === 'defeat') end = e; if (e.type === 'wound') wounds++; }
+  }
   assert.equal(b.over, 'defeat');
   assert.equal(end.reason, 'hp');
-  assert.ok(end.killer && end.killer.pct >= 1 && end.killer.hpBefore >= 0.9, JSON.stringify(end.killer));
+  // v19.4: 가득 찬 체력에서 한 방에 쓰러지지 않음 — 1초에 최대 50%, 나머지는 깊은 상처
+  assert.ok(wounds > 0);
+  assert.ok(end.killer && end.killer.wound, JSON.stringify(end.killer));
+  assert.ok(end.t - lastFull >= 1000, `가득 찬 체력에서 쓰러지기까지 ${end.t - lastFull}ms`);
+});
+
+test('보스 피해 속도: 지난 1초 동안 받은 보스 피해는 최대 체력의 perSec 이하', () => {
+  const b = new Battle({ kind: 'boss', rng: makeRng(5), hero: hero(80), boss: { id: 'B08', diff: null } });
+  const log = [];
+  for (let i = 0; i < 50000 && !b.over; i++) { b.step(); for (const e of b.drainEvents()) if (e.type === 'hit' && e.target === 'hero') log.push([e.t, e.dmg]); }
+  for (const [t] of log) {
+    const sum = log.filter(([u]) => u > t - 1000 && u <= t).reduce((a, [, d]) => a + d, 0);
+    assert.ok(sum <= 80 * 0.5 + 2, `t=${t} sum=${sum}`);
+  }
 });
 
 test('튼튼한 영웅: 미리보기 피해가 작음', () => {
