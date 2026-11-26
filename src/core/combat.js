@@ -912,6 +912,7 @@ export class Battle {
     }
     // 재기: once per battle a lethal hit leaves 30% HP
     if (h.hp - dmg <= 0 && this.caps.cap_secondWind && !this.secondWindUsed) { this.secondWindUsed = true; dmg = 0; h.hp = Math.max(h.hp, Math.floor(h.maxHp * 0.3)); this.events.push({ type: 'buff', skill: 'secondWind', t: this.t }); }
+    if (h.hp - dmg <= 0) this.killer = { pct: dmg / h.maxHp, hpBefore: Math.max(0, h.hp) / h.maxHp, heavy: !!heavy, name: heavy && e.def.heavy ? e.def.heavy.name : null, by: e.def.name || null };   // v19.3 무엇에 쓰러졌는지
     h.hp -= dmg;
     h.hitFxUntil = this.t + 240;
     if (e.prefix === 'vamp' && dmg > 0 && e.state !== 'dying') e.hp = Math.min(e.maxHp, e.hp + Math.floor(dmg * PREFIXES.vamp.lifesteal));   // v14 흡혈하는
@@ -954,7 +955,20 @@ export class Battle {
   finish(result, reason = null) {
     if (this.over) return;
     this.over = result;
-    this.events.push({ type: result, reason, t: this.t, kills: this.kills, damage: this.damageDealt, hpPct: this.hero.maxHp ? Math.max(0, this.hero.hp) / this.hero.maxHp : 0 });
+    this.events.push({ type: result, reason, t: this.t, kills: this.kills, damage: this.damageDealt, hpPct: this.hero.maxHp ? Math.max(0, this.hero.hp) / this.hero.maxHp : 0, killer: reason === 'hp' ? this.killer || null : null });
+  }
+
+  // v19.3: 보스 한 방이 영웅 체력의 몇 %인지 (보호막·회피·무적 빼고, 평균 피해)
+  bossThreat() {
+    const e = this.enemies.find((x) => x.boss);
+    if (!e) return null;
+    const st = this.heroCfg.stats;
+    const hit = (mult) => {
+      let d = damageFormula(e.atk, mult, st.def, e.level, false, 0.5);
+      if (st.dmgTaken) d *= 1 - st.dmgTaken;
+      return d / this.hero.maxHp;
+    };
+    return { hit: hit(1), heavy: e.def.heavy ? hit(e.def.heavy.mult) : 0, heavyName: e.def.heavy ? e.def.heavy.name : null };
   }
 
   drainEvents() { const e = this.events; this.events = []; return e; }

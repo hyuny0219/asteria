@@ -797,6 +797,7 @@ export function openBoss(app, bossId = null) {
       h('div', { class: 'kv' }, '제한 시간', h('b', null, `${BALANCE.combat.bossTimeoutSec}초`)),
       h('div', { class: 'kv' }, '보스 레벨', h('b', null, `Lv ${DF.bossLevel(d, bossId)}${em ? ` · 체력 ×${em.hp.toFixed(2)} · 공격 ×${em.atk.toFixed(2)}` : ''}`)),
       h('div', { class: 'kv' }, '패턴', h('b', null, `${b.heavy.name} · ${b.heavy.everySec}초마다 · 예고 ${b.heavy.telegraphMs / 1000}초`)),
+      threatLine(app.game.bossThreat ? app.game.bossThreat(bossId) : null),
       h('p', { class: 'muted', style: { margin: '6px 0 0' } }, b.desc)),
     h('div', { class: 'card' },
       h('div', { class: 'kv' }, first ? '최초 처치 보상' : '반복 처치 보상', h('b', null, first ? firstTxt : d !== 'easy' ? '희귀 장비 1개 + 희귀~전설 1개' : '고급/희귀 장비 1개')),
@@ -842,6 +843,29 @@ export function lootDim(rarity) {
 }
 export function itemRewards(items) { return items.map((it) => ({ icon: itemIcon(it.look), value: rarityLabel(it.rarity), label: it.name, rarity: it.rarity })); }
 
+// v19.3: 도전 전 위험 미리보기
+function threatLine(t) {
+  if (!t) return null;
+  const pc = (x) => `${Math.round(x * 100)}%`;
+  const danger = t.heavy >= 1 || t.hit >= 1;
+  return h('div', { class: 'kv', dataset: { k: 'threat' } }, '받는 피해 (내 체력 대비)',
+    h('b', { class: danger ? 'warn' : t.heavy >= 0.6 ? '' : 'okc' }, `보통 ${pc(t.hit)} · 강타 ${pc(t.heavy)}${danger ? ' · 한 방에 쓰러짐' : ''}`));
+}
+
+// v19.3: 무엇에 쓰러졌는지 — 체력이 꽉 차 있었는데 한 방에 지면 이유를 보여 줌
+function killerNote(r) {
+  const k = r.killer;
+  if (!k || r.reason !== 'hp') return null;
+  const pct = Math.round(k.pct * 100);
+  const what = k.heavy && k.name ? `강타 「${k.name}」` : '공격';
+  const oneShot = k.hpBefore >= 0.9;
+  return h('div', { class: 'card', dataset: { note: 'killer' } },
+    h('p', { class: 'warn', style: { margin: 0 } }, `${oneShot ? '체력이 거의 가득 찬 상태에서 ' : ''}${what} 한 방에 체력의 ${pct}% 피해를 받았어요.`),
+    h('p', { class: 'muted small', style: { margin: '4px 0 0' } }, pct >= 100
+      ? (k.heavy ? '강타 예고(바닥 표시)가 뜨면 회피·보호막·막기 스킬로 받아내야 해요. 체력·방어력을 올리거나 쉬운 난이도에서 더 키운 뒤 오세요.' : '보통 공격도 한 방에 쓰러질 만큼 세요. 체력·방어력을 더 올리거나 쉬운 난이도에서 키운 뒤 오세요.')
+      : '여러 번 맞으면서 체력이 깎였어요. 흡혈·회복 스킬이나 체력을 올려 보세요.'));
+}
+
 export function openResult(app, r) {
   if (r.saveFailed) {
     return openModal({ id: 'saveerror', title: '저장하지 못했습니다', alert: true, dismissible: false,
@@ -884,6 +908,7 @@ export function openResult(app, r) {
     const st = playerStats(app.state);
     const m = openModal({ id: 'defeat', title: '다시 준비하기', dismissible: false, body: h('div', { dataset: { screen: 'defeat' } },
       h('p', null, r.reason === 'timeout' ? `제한 시간 ${BALANCE.combat.bossTimeoutSec}초가 지났습니다.` : r.reason === 'forfeit' ? '도전을 중단했습니다.' : `${CLASSES[app.state.player.cls || 'warrior'].hero}이(가) 쓰러졌습니다.`),
+      killerNote(r),
       h('p', { class: 'okc' }, '골드·장비 손실은 없습니다. 직전 사냥 위치로 돌아갑니다.'),
       h('div', { class: 'card' }, h('h3', null, '이렇게 강해질 수 있어요'),
         h('div', { class: 'kv' }, '공격력 강화', h('b', null, `현재 ${fmtFull(st.atk)}`)),

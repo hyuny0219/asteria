@@ -560,6 +560,15 @@ export class Game {
     if (BD.isRepeat(s, bossId) && BD.left(s, this.now()) <= 0) return { ok: false, reason: 'bossDaily' };
     return { ok: true, repeat: BD.isRepeat(s, bossId), left: BD.left(s, this.now()) };
   }
+  // v19.3: 도전 전 위험 미리보기 (보스 한 방 / 강타가 내 체력의 몇 %)
+  bossThreat(bossId) {
+    try {
+      const d = DF.curDiff(this.state);
+      const em = DF.enemyMul(d, BOSSES[bossId].region, 'boss');
+      const b = new Battle({ kind: 'boss', rng: makeRng(1), hero: this.heroCfg({ session: true, kind: 'boss' }), boss: { id: bossId, diff: em ? { level: DF.bossLevel(d, bossId), mul: em } : null } });
+      return b.bossThreat();
+    } catch { return null; }
+  }
   startBoss(bossId) {
     const c = this.canChallengeBoss(bossId);
     if (!c.ok || this.mode !== 'FARM') return c.ok ? { ok: false, reason: 'mode' } : c;
@@ -648,7 +657,7 @@ export class Game {
     if (sess.kind === 'boss') {
       r = await this.transact('bossResult', (s) => {
         if (!markTx(s, sess.id)) return { ok: false, reason: 'duplicate' };
-        const res = { ok: true, win, bossId: sess.bossId, timeSec: Math.round(ev.t / 1000), reason: ev.reason };
+        const res = { ok: true, win, bossId: sess.bossId, timeSec: Math.round(ev.t / 1000), reason: ev.reason, killer: ev.killer || null };
         if (!win) { s.progression.counters.bossLosses++; return res; }
         s.progression.counters.bossWins++;
         TH.track(s, 'bossWins', 1, this.now());
